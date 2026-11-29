@@ -3,6 +3,7 @@ import type { Shard } from '../classes/Shard';
 import type { SdkBotSnapshot, SdkCommandResult, SdkPresence } from '../ipc/protocol';
 import { loadout } from './fortniteAction';
 import { Party } from './Party';
+import { Voice } from './Voice';
 
 /**
  * A bot running inside a shard this client spawned.
@@ -39,6 +40,8 @@ export class Bot {
 	public shard: Shard;
 	/** Party the bot is in. Meta and chat calls throw until a party exists. */
 	public readonly party: Party;
+	/** Party voice: join the party's voice room and play audio into it. */
+	public readonly voice: Voice;
 
 	/** @internal */
 	public constructor(
@@ -52,6 +55,7 @@ export class Bot {
 		this.ready = snapshot.ready;
 		this.friendsCount = snapshot.friendsCount;
 		this.party = new Party(this);
+		this.voice = new Voice(this);
 		this.apply(snapshot, shard);
 	}
 

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { fork } from 'node:child_process';
-import { resolve } from 'node:path';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import FNLB, { Events, PartyPrivacy, Playlist, SDK_BRIDGE_UNAVAILABLE, type SdkMethod } from '../src/index';
 import type { Bot } from '../src/structures/Bot';
@@ -123,6 +125,56 @@ describe('local shard bridge', () => {
 		});
 		expect(calls[13]).toMatchObject({ status: 'Lobby bot', onlineType: 'away' });
 		expect(calls.some((call) => call['action'] === 'member.outfit' && call['id'] === 'CID_001')).toBe(false);
+	});
+
+	test('sends voice calls with base64 audio across the shard bridge', async () => {
+		fnlb = new FNLB({ disableLogs: true, sdkHelloTimeoutMs: 2000 });
+		const ready = new Promise<Bot>((resolveBot, reject) => {
+			const timer = setTimeout(() => reject(new Error('ready timed out')), 2000);
+			fnlb?.once(Events.Ready, (readyBot: Bot) => {
+				clearTimeout(timer);
+				resolveBot(readyBot);
+			});
+		});
+
+		const child = fork(sdkShard, [], {
+			stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+			env: { ...process.env, SHARD_ID: 'shard-1' }
+		});
+		fnlb.attachShard('shard-1', child);
+		const bot = await ready;
+
+		const dir = await mkdtemp(join(tmpdir(), 'fnlb-voice-'));
+		try {
+			const wav = new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4]);
+			const pcmPath = join(dir, 'clip.pcm');
+			await writeFile(pcmPath, new Uint8Array([1, 0, 2, 0]));
+
+			await bot.voice.join();
+			await bot.voice.join({ persistent: false });
+			await bot.voice.play(wav, { wait: false });
+			await bot.voice.play(pcmPath);
+			await bot.voice.playTestSound();
+			await bot.voice.status();
+			await bot.voice.leave();
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+
+		const calls = await bot.shard.request<Array<Record<string, unknown>>>('test.calls' as SdkMethod);
+		expect(calls.map((call) => call['action'])).toEqual([
+			'voice.join',
+			'voice.join',
+			'voice.play',
+			'voice.play',
+			'voice.testSound',
+			'voice.status',
+			'voice.leave'
+		]);
+		expect(calls[0]).toMatchObject({ botId: 'bot-1', persistent: true });
+		expect(calls[1]).toMatchObject({ persistent: false });
+		expect(calls[2]).toMatchObject({ format: 'wav', wait: false, label: 'SDK audio', audio: 'UklGRgECAwQ=' });
+		expect(calls[3]).toMatchObject({ format: 'pcm', wait: true, label: 'clip.pcm', audio: 'AQACAA==' });
 	});
 
 	test('fails local calls when the shard never says hello', async () => {

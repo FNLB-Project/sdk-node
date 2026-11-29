@@ -22,6 +22,8 @@ export { Message } from './structures/Message';
 export { Party } from './structures/Party';
 export { PartyMember } from './structures/PartyMember';
 export { PartyMeta } from './structures/PartyMeta';
+export type { VoicePlayOptions } from './structures/Voice';
+export { Voice } from './structures/Voice';
 export type {
 	FnlbBotEvent,
 	FnlbClientEvents,
