@@ -50,8 +50,7 @@ export const FORTNITE_ACTIONS = [
 	'voice.join',
 	'voice.leave',
 	'voice.status',
-	'voice.play',
-	'voice.testSound'
+	'voice.play'
 ] as const;
 
 export type FortniteAction = (typeof FORTNITE_ACTIONS)[number];
@@ -116,7 +115,7 @@ export interface SdkVoiceStatus {
 	persistent: boolean;
 }
 
-/** What `bot.voice.play` and `bot.voice.playTestSound` played. */
+/** What `bot.voice.play` played. */
 export interface SdkVoicePlayResult {
 	/** Length of the audio that was played, in milliseconds. */
 	durationMs: number;

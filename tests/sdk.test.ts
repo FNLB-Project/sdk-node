@@ -154,7 +154,6 @@ describe('local shard bridge', () => {
 			await bot.voice.join({ persistent: false });
 			await bot.voice.play(wav, { wait: false });
 			await bot.voice.play(pcmPath);
-			await bot.voice.playTestSound();
 			await bot.voice.status();
 			await bot.voice.leave();
 		} finally {
@@ -167,7 +166,6 @@ describe('local shard bridge', () => {
 			'voice.join',
 			'voice.play',
 			'voice.play',
-			'voice.testSound',
 			'voice.status',
 			'voice.leave'
 		]);

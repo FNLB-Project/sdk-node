@@ -62,7 +62,7 @@ export class Voice {
 	/**
 	 * Join the voice room of the bot's current party.
 	 *
-	 * The bot stays in voice until {@link Voice.leave}, or until it leaves the party. Pass `persistent: false` to leave automatically after 60 seconds without audio, like the `voicetest` command.
+	 * The bot stays in voice until {@link Voice.leave}, or until it leaves the party. Pass `persistent: false` to leave automatically after 60 seconds without audio.
 	 *
 	 * @param options `persistent` (default `true`).
 	 * @returns The voice status after joining.
@@ -120,18 +120,6 @@ export class Voice {
 				label: path ? basename(path) : 'SDK audio'
 			},
 			{ timeoutMs }
-		);
-	}
-
-	/**
-	 * Play the built-in test sound (a short random chime, or the shard's `VOICE_TEST_FILE`). Joins voice first if needed.
-	 */
-	public async playTestSound(): Promise<SdkVoicePlayResult> {
-		return await fortniteAction<SdkVoicePlayResult>(
-			this.bot,
-			'voice.testSound',
-			{},
-			{ timeoutMs: PLAY_OVERHEAD_MS + 30_000 }
 		);
 	}
 }
