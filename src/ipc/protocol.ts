@@ -46,7 +46,12 @@ export const FORTNITE_ACTIONS = [
 	'friends.decline',
 	'friends.block',
 	'friends.unblock',
-	'presence.set'
+	'presence.set',
+	'voice.join',
+	'voice.leave',
+	'voice.status',
+	'voice.play',
+	'voice.listen'
 ] as const;
 
 export type FortniteAction = (typeof FORTNITE_ACTIONS)[number];
@@ -93,6 +98,40 @@ export interface SdkCosmeticVariant {
 }
 
 export type SdkMethod = (typeof SDK_METHODS)[number];
+
+/**
+ * Audio format for `bot.voice.play`.
+ *
+ * `wav` is a WAV file with PCM (8, 16, 24 or 32-bit) or float samples, any sample rate and channel count: the shard resamples it to 48kHz stereo. `pcm` is raw signed 16-bit little-endian, 48kHz, stereo interleaved.
+ */
+export type SdkVoiceAudioFormat = 'wav' | 'pcm';
+
+/** Party voice state for one bot. */
+export interface SdkVoiceStatus {
+	/** True while the bot is connected to its party's voice room. */
+	connected: boolean;
+	/** Voice room name (`pv2-<party id>`) while connected. */
+	roomName?: string;
+	/** True when the bot stays in voice until `voice.leave()`, rather than leaving after 60 seconds without audio. */
+	persistent: boolean;
+	/** True while you receive party audio (`voice.listen()`). */
+	listening: boolean;
+}
+
+/**
+ * How {@link Events.VoiceAudio} delivers party audio.
+ *
+ * `opus` is each Opus packet as the voice server sent it (about 16 per second per speaker, 60ms each). `pcm` is the same audio decoded on the shard to signed 16-bit little-endian, 48kHz, stereo interleaved.
+ */
+export type SdkVoiceListenFormat = 'opus' | 'pcm';
+
+/** What `bot.voice.play` played. */
+export interface SdkVoicePlayResult {
+	/** Length of the audio that was played, in milliseconds. */
+	durationMs: number;
+	/** Voice room it was played in. */
+	roomName: string;
+}
 
 /** `party` for party schema, `member` for one member's schema. */
 export type SdkMetaScope = 'party' | 'member';

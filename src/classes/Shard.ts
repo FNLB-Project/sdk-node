@@ -101,12 +101,17 @@ export class Shard {
 	/**
 	 * Send one IPC call to this shard and wait for the reply.
 	 *
-	 * Throws if the shard never announces the bridge, or if the call takes longer than 30 seconds.
+	 * Throws if the shard never announces the bridge, or if the call takes longer than 30 seconds (or `options.timeoutMs`).
 	 *
 	 * @param method Bridge method, such as `bots.list`, `commands.run`, or `fortnite.action`.
 	 * @param params Arguments for that method.
+	 * @param options `timeoutMs` for calls that legitimately run longer, such as voice playback.
 	 */
-	public async request<T>(method: SdkMethod, params: Record<string, unknown> = {}): Promise<T> {
+	public async request<T>(
+		method: SdkMethod,
+		params: Record<string, unknown> = {},
+		options: { timeoutMs?: number } = {}
+	): Promise<T> {
 		if (this.disposed) throw new Error('Shard stopped.');
 		await this.waitForHello();
 		if (this.disposed) throw new Error('Shard stopped.');
@@ -123,7 +128,7 @@ export class Shard {
 			const timer = setTimeout(() => {
 				this.pending.delete(id);
 				finish(() => reject(new Error(`SDK request ${method} timed out.`)));
-			}, REQUEST_TIMEOUT_MS);
+			}, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
 
 			this.pending.set(id, {
 				resolve: (value) => finish(() => resolve(value as T)),

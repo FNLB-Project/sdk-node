@@ -4,9 +4,10 @@ import type { Bot } from './Bot';
 export async function fortniteAction<T = { ok: true }>(
 	bot: Bot,
 	action: FortniteAction,
-	params: Record<string, unknown> = {}
+	params: Record<string, unknown> = {},
+	options: { timeoutMs?: number } = {}
 ): Promise<T> {
-	return await bot.shard.request<T>('fortnite.action', { botId: bot.id, action, ...params });
+	return await bot.shard.request<T>('fortnite.action', { botId: bot.id, action, ...params }, options);
 }
 
 function cosmetic(id: string, variants?: SdkCosmeticVariant[], path?: string): Record<string, unknown> {

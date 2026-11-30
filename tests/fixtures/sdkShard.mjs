@@ -70,6 +70,33 @@ process.on('message', (message) => {
 			process.send({ type: 'sdk:response', id, ok: true, result: { ok: true } });
 			return;
 		}
+		if (action === 'voice.listen') {
+			const listening = params.listen !== false;
+			process.send({
+				type: 'sdk:response',
+				id,
+				ok: true,
+				result: { connected: true, roomName: 'pv2-party', persistent: true, listening }
+			});
+			if (listening) {
+				const shardId = process.env.SHARD_ID;
+				process.send({
+					type: 'sdk:event',
+					shardId,
+					botId: 'bot-1',
+					name: 'voice:speaking',
+					data: { accountId: 'user-1', speaking: true }
+				});
+				process.send({
+					type: 'sdk:event',
+					shardId,
+					botId: 'bot-1',
+					name: 'voice:audio',
+					data: { stream: 1, timestamp: 2880, format: params.format, audio: 'AQID' }
+				});
+			}
+			return;
+		}
 		process.send({ type: 'sdk:response', id, ok: true, result: { ok: true } });
 		return;
 	}

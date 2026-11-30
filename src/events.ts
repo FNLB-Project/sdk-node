@@ -69,6 +69,10 @@ export enum Events {
 	UserBlocked = 'user:blocked',
 	/** The bot unblocked a user. */
 	UserUnblocked = 'user:unblocked',
+	/** Someone in the bot's party voice room started or stopped speaking (the bot included). Payload is `{ accountId, speaking }`. Sent while the bot is in voice. */
+	VoiceSpeaking = 'voice:speaking',
+	/** Party audio, after `bot.voice.listen()`. Payload is `{ stream, timestamp, format, audio }`; see {@link FnlbVoiceAudioEvent}. */
+	VoiceAudio = 'voice:audio',
 	/** A shard process announced the local SDK bridge and can take IPC calls. Listener: `(shard: Shard) => void`. */
 	ShardReady = 'shardReady'
 }
