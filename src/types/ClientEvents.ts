@@ -1,6 +1,6 @@
 import type { Shard } from '../classes/Shard';
 import { Events } from '../events';
-import type { SdkPartyMember } from '../ipc/protocol';
+import type { SdkPartyMember, SdkVoiceListenFormat } from '../ipc/protocol';
 import type { Bot } from '../structures/Bot';
 import type { Message } from '../structures/Message';
 
@@ -58,6 +58,30 @@ export interface FnlbPartyMemberValueEvent {
 	previousValue?: unknown;
 }
 
+/** A voice room member started or stopped speaking. */
+export interface FnlbVoiceSpeakingEvent {
+	bot: Bot;
+	/** Epic account id of the speaker (can be the bot itself). */
+	accountId: string;
+	speaking: boolean;
+}
+
+/**
+ * One piece of party audio after `bot.voice.listen()`.
+ *
+ * The voice server mixes speakers onto a few reserved streams; packets of one `stream` play in order by `timestamp` (48kHz clock). To hear the party, decode each stream and mix them.
+ */
+export interface FnlbVoiceAudioEvent {
+	bot: Bot;
+	/** Reserved stream the audio arrived on (0-based). */
+	stream: number;
+	/** RTP timestamp of the packet on that stream, in 48kHz samples. */
+	timestamp: number;
+	/** `opus` packet or decoded `pcm` (s16le 48kHz stereo), as asked for in `bot.voice.listen()`. */
+	format: SdkVoiceListenFormat;
+	audio: Uint8Array;
+}
+
 /** Friend added, removed, online, offline, request, or block list change. */
 export interface FnlbFriendUserEvent extends FnlbUserRef {
 	bot: Bot;
@@ -102,6 +126,8 @@ export interface FnlbClientEvents {
 	[Events.PartyRecreated]: (event: FnlbBotEvent) => void;
 	[Events.UserBlocked]: (event: FnlbFriendUserEvent) => void;
 	[Events.UserUnblocked]: (event: FnlbFriendUserEvent) => void;
+	[Events.VoiceSpeaking]: (event: FnlbVoiceSpeakingEvent) => void;
+	[Events.VoiceAudio]: (event: FnlbVoiceAudioEvent) => void;
 }
 
 /** @hidden */

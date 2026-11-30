@@ -340,6 +340,17 @@ export class FNLB extends EventEmitter {
 			return;
 		}
 
+		if (event.name === Events.VoiceAudio) {
+			this.emit(Events.VoiceAudio, {
+				bot,
+				stream: typeof data['stream'] === 'number' ? data['stream'] : 0,
+				timestamp: typeof data['timestamp'] === 'number' ? data['timestamp'] : 0,
+				format: data['format'] === 'pcm' ? 'pcm' : 'opus',
+				audio: new Uint8Array(Buffer.from(typeof data['audio'] === 'string' ? data['audio'] : '', 'base64'))
+			});
+			return;
+		}
+
 		if (event.name === Events.Disconnected) {
 			bot.ready = false;
 			this.emit(Events.Disconnected, { bot, isLogout: data['isLogout'] === true });

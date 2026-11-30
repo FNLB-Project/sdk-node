@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import FNLB, { Events, PartyPrivacy, Playlist, SDK_BRIDGE_UNAVAILABLE, type SdkMethod } from '../src/index';
 import type { Bot } from '../src/structures/Bot';
 import type { Message } from '../src/structures/Message';
+import type { FnlbVoiceAudioEvent, FnlbVoiceSpeakingEvent } from '../src/types/ClientEvents';
 
 const fixtureDir = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const sdkShard = resolve(fixtureDir, 'sdkShard.mjs');
@@ -125,6 +126,41 @@ describe('local shard bridge', () => {
 		});
 		expect(calls[13]).toMatchObject({ status: 'Lobby bot', onlineType: 'away' });
 		expect(calls.some((call) => call['action'] === 'member.outfit' && call['id'] === 'CID_001')).toBe(false);
+	});
+
+	test('listens to party audio and decodes voice events', async () => {
+		fnlb = new FNLB({ disableLogs: true, sdkHelloTimeoutMs: 2000 });
+		const ready = new Promise<Bot>((resolveBot, reject) => {
+			const timer = setTimeout(() => reject(new Error('ready timed out')), 2000);
+			fnlb?.once(Events.Ready, (readyBot: Bot) => {
+				clearTimeout(timer);
+				resolveBot(readyBot);
+			});
+		});
+		const child = fork(sdkShard, [], {
+			stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+			env: { ...process.env, SHARD_ID: 'shard-1' }
+		});
+		fnlb.attachShard('shard-1', child);
+		const bot = await ready;
+
+		const speaking = new Promise<FnlbVoiceSpeakingEvent>((resolve) => fnlb?.once(Events.VoiceSpeaking, resolve));
+		const audio = new Promise<FnlbVoiceAudioEvent>((resolve) => fnlb?.once(Events.VoiceAudio, resolve));
+
+		expect(await bot.voice.listen({ format: 'pcm' })).toMatchObject({ listening: true });
+		expect(await speaking).toMatchObject({ accountId: 'user-1', speaking: true });
+		const packet = await audio;
+		expect(packet.bot.id).toBe('bot-1');
+		expect(packet).toMatchObject({ stream: 1, timestamp: 2880, format: 'pcm' });
+		expect(Array.from(packet.audio)).toEqual([1, 2, 3]);
+
+		expect(await bot.voice.stopListening()).toMatchObject({ listening: false });
+
+		const calls = await bot.shard.request<Array<Record<string, unknown>>>('test.calls' as SdkMethod);
+		expect(calls.filter((call) => call['action'] === 'voice.listen')).toEqual([
+			expect.objectContaining({ listen: true, format: 'pcm' }),
+			expect.objectContaining({ listen: false })
+		]);
 	});
 
 	test('sends voice calls with base64 audio across the shard bridge', async () => {

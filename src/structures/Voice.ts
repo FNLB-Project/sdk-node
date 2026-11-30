@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
-import type { SdkVoiceAudioFormat, SdkVoicePlayResult, SdkVoiceStatus } from '../ipc/protocol';
+import type { SdkVoiceAudioFormat, SdkVoiceListenFormat, SdkVoicePlayResult, SdkVoiceStatus } from '../ipc/protocol';
 import type { Bot } from './Bot';
 import { fortniteAction } from './fortniteAction';
 
@@ -74,6 +74,35 @@ export class Voice {
 			{ persistent: options.persistent !== false },
 			{ timeoutMs: JOIN_TIMEOUT_MS }
 		);
+	}
+
+	/**
+	 * Receive the party's audio as {@link Events.VoiceAudio} events, joining voice first if needed (and staying, as with {@link Voice.join}).
+	 *
+	 * The voice server only sends someone's audio to a client that subscribed to them; this subscribes to everyone in the room, including people who join later. Audio crosses IPC as it arrives, so ask for `pcm` only when you need decoded samples.
+	 *
+	 * @param options `format`: `opus` packets (default) or decoded `pcm`.
+	 * @returns The voice status, with `listening: true`.
+	 * @example
+	 * ```ts
+	 * fnlb.on(Events.VoiceAudio, ({ bot, stream, audio }) => {
+	 *   recorder.write(bot.id, stream, audio);
+	 * });
+	 * await bot.voice.listen({ format: 'pcm' });
+	 * ```
+	 */
+	public async listen(options: { format?: SdkVoiceListenFormat } = {}): Promise<SdkVoiceStatus> {
+		return await fortniteAction<SdkVoiceStatus>(
+			this.bot,
+			'voice.listen',
+			{ listen: true, format: options.format ?? 'opus' },
+			{ timeoutMs: JOIN_TIMEOUT_MS }
+		);
+	}
+
+	/** Stop receiving party audio. The bot stays in voice; {@link Voice.leave} also stops listening. */
+	public async stopListening(): Promise<SdkVoiceStatus> {
+		return await fortniteAction<SdkVoiceStatus>(this.bot, 'voice.listen', { listen: false });
 	}
 
 	/** Leave the voice room and release the bot's voice claim in the party. Does nothing when not in voice. */

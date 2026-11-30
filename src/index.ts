@@ -35,7 +35,9 @@ export type {
 	FnlbPartyMemberEvent,
 	FnlbPartyMemberValueEvent,
 	FnlbPartyUpdateEvent,
-	FnlbUserRef
+	FnlbUserRef,
+	FnlbVoiceAudioEvent,
+	FnlbVoiceSpeakingEvent
 } from './types/ClientEvents';
 export * from './types/FNLBConfig';
 export * from './types/LogsMessage';

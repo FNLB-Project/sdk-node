@@ -50,7 +50,8 @@ export const FORTNITE_ACTIONS = [
 	'voice.join',
 	'voice.leave',
 	'voice.status',
-	'voice.play'
+	'voice.play',
+	'voice.listen'
 ] as const;
 
 export type FortniteAction = (typeof FORTNITE_ACTIONS)[number];
@@ -113,7 +114,16 @@ export interface SdkVoiceStatus {
 	roomName?: string;
 	/** True when the bot stays in voice until `voice.leave()`, rather than leaving after 60 seconds without audio. */
 	persistent: boolean;
+	/** True while you receive party audio (`voice.listen()`). */
+	listening: boolean;
 }
+
+/**
+ * How {@link Events.VoiceAudio} delivers party audio.
+ *
+ * `opus` is each Opus packet as the voice server sent it (about 16 per second per speaker, 60ms each). `pcm` is the same audio decoded on the shard to signed 16-bit little-endian, 48kHz, stereo interleaved.
+ */
+export type SdkVoiceListenFormat = 'opus' | 'pcm';
 
 /** What `bot.voice.play` played. */
 export interface SdkVoicePlayResult {
