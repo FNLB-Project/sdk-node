@@ -136,12 +136,20 @@ export class Shard {
 				timer
 			});
 
-			const sent = this.child.send({ type: 'sdk:request', id, method, params }, (error) => {
-				if (!error) return;
+			let sent: boolean;
+			try {
+				sent = this.child.send({ type: 'sdk:request', id, method, params }, (error) => {
+					if (!error) return;
+					clearTimeout(timer);
+					this.pending.delete(id);
+					finish(() => reject(error instanceof Error ? error : new Error(String(error))));
+				});
+			} catch (error) {
 				clearTimeout(timer);
 				this.pending.delete(id);
 				finish(() => reject(error instanceof Error ? error : new Error(String(error))));
-			});
+				return;
+			}
 
 			if (sent === false) {
 				clearTimeout(timer);

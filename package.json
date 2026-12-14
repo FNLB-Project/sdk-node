@@ -28,13 +28,13 @@
 		"botlobbies"
 	],
 	"license": "ISC",
-	"packageManager": "bun@1.1.17",
+	"packageManager": "bun@1.4.5",
 	"scripts": {
 		"build": "bun run src/build.ts",
 		"prepublishOnly": "bun run lint && bun run build --env=disable",
-		"test:node": "bun run build && node test/node.js",
+		"test:node": "bun run build && node tests/node.smoke.mjs",
 		"lint": "bun run lint:biome && bun run lint:tsc",
-		"lint:biome": "bunx --bun @biomejs/biome check --write .",
+		"lint:biome": "bunx --bun @biomejs/biome check .",
 		"lint:tsc": "bun tsc --noEmit",
 		"docs": "typedoc",
 		"test": "bun run lint && bun test"
