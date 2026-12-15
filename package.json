@@ -1,6 +1,6 @@
 {
 	"name": "fnlb",
-	"version": "1.1.26",
+	"version": "1.1.27",
 	"author": "FNLB",
 	"main": "dist/index.js",
 	"homepage": "https://developers.fnlb.net/docs/sdk/overview",
