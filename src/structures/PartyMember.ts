@@ -181,7 +181,8 @@ export class PartyMember {
 
 	private async self<T>(run: () => Promise<T>): Promise<T> {
 		const epicId = this.party.bot.epicId;
-		if (!epicId || epicId !== this.id) throw new Error('Only this bot can change its own member.');
+		if (!epicId) throw new Error('This bot has not finished connecting yet.');
+		if (epicId !== this.id) throw new Error('Only this bot can change its own member.');
 		return await run();
 	}
 }

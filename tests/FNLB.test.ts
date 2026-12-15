@@ -14,6 +14,29 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const apiToken = process.env['TEST_API_TOKEN'];
 const describeWithToken = apiToken ? describe : describe.skip;
 
+describe('FNLB validation (no token needed)', () => {
+	const make = () => new FNLB({ disableLogs: true });
+
+	it('should reject a non-positive or non-integer numberOfShards', async () => {
+		for (const numberOfShards of [0, -1, 1.5, Number.NaN]) {
+			await expect(make().start({ token: 'x'.repeat(20), numberOfShards } as StartConfig)).rejects.toThrow(
+				'numberOfShards must be a positive integer.'
+			);
+		}
+	});
+
+	it('should fall back to apiToken when token is blank', () => {
+		const resolve = (config: Partial<StartConfig>) =>
+			(make() as unknown as { resolveAuthToken(c: StartConfig): string | undefined }).resolveAuthToken(
+				config as StartConfig
+			);
+
+		expect(resolve({ token: '   ', apiToken: 'api-token' })).toBe('api-token');
+		expect(resolve({ token: 'main-token', apiToken: 'api-token' })).toBe('main-token');
+		expect(resolve({ token: '   ' })).toBeUndefined();
+	});
+});
+
 describeWithToken('FNLB', () => {
 	let fnlb: FNLB;
 	const testDir = pathResolve(process.cwd(), '.fnlb');

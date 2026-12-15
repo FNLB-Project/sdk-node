@@ -35,6 +35,7 @@
 		"test:node": "bun run build && node tests/node.smoke.mjs",
 		"lint": "bun run lint:biome && bun run lint:tsc",
 		"lint:biome": "bunx --bun @biomejs/biome check .",
+		"lint:fix": "bunx --bun @biomejs/biome check --write .",
 		"lint:tsc": "bun tsc --noEmit",
 		"docs": "typedoc",
 		"test": "bun run lint && bun test"

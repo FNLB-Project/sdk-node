@@ -11,3 +11,4 @@ if (typeof fnlb.start !== 'function' || typeof fnlb.stop !== 'function') {
 }
 
 console.log('dist/index.js loads in Node and exposes the public API');
+process.exit(0);

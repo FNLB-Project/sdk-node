@@ -678,16 +678,23 @@ export class FNLB extends EventEmitter {
 
 			this.log('Trying to restart shard...');
 
-			try {
-				await this.update(true);
-				if (!this.shouldRestart || currentRunId !== this.runId) return;
-				await Util.wait(10_000);
-				if (!this.shouldRestart || currentRunId !== this.runId) return;
-				const restartConfig = this.lastStartConfig ?? config;
-				const restartedProcess = await this.startShard(restartConfig, id, currentRunId, resolvedAuthToken);
-				this.activeProcesses.set(id, restartedProcess);
-			} catch (error) {
-				this.error(`Failed to restart shard ${id}:`, error instanceof Error ? error.message : String(error));
+			const maxAttempts = 5;
+			for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+				try {
+					await this.update(true);
+					if (!this.shouldRestart || currentRunId !== this.runId) return;
+					await Util.wait(10_000 * attempt);
+					if (!this.shouldRestart || currentRunId !== this.runId) return;
+					const restartConfig = this.lastStartConfig ?? config;
+					const restartedProcess = await this.startShard(restartConfig, id, currentRunId, resolvedAuthToken);
+					this.activeProcesses.set(id, restartedProcess);
+					return;
+				} catch (error) {
+					this.error(
+						`Failed to restart shard ${id} (attempt ${attempt}/${maxAttempts}):`,
+						error instanceof Error ? error.message : String(error)
+					);
+				}
 			}
 		});
 
