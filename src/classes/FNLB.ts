@@ -212,6 +212,11 @@ export class FNLB extends EventEmitter {
 
 		const authToken = this.resolveAuthToken(config);
 		if (!authToken) throw new Error('[FNLB ShardingManager] Please provide an auth token.');
+
+		const numberOfShards = config.numberOfShards ?? 1;
+		if (!Number.isInteger(numberOfShards) || numberOfShards < 1) {
+			throw new Error('[FNLB ShardingManager] numberOfShards must be a positive integer.');
+		}
 		this.restClient = new RestClient({
 			token: authToken,
 			...(this.config?.apiBaseUrl ? { baseUrl: this.config.apiBaseUrl } : {})
@@ -238,7 +243,6 @@ export class FNLB extends EventEmitter {
 			overrideCategoryConfig: this.categoryConfigOverrides
 		};
 
-		const numberOfShards = config.numberOfShards ?? 1;
 		const prefix = (~~(Math.random() * 10000)).toString(36) + 'fnlb' + (~~(Date.now() / 1000)).toString(36);
 
 		for (let i = 0; i < numberOfShards; i++) {
@@ -357,7 +361,7 @@ export class FNLB extends EventEmitter {
 			return;
 		}
 
-		super.emit(event.name, { bot, ...data });
+		super.emit(event.name, { ...data, bot });
 	}
 
 	/**
@@ -661,22 +665,36 @@ export class FNLB extends EventEmitter {
 			shard.dispose('Shard stopped.');
 			this.shards.delete(id);
 			this.activeProcesses.delete(id);
-			if (this.shouldRestart && currentRunId === this.runId) {
-				if (code === 0) {
-					this.warn('Shard exited with code:', code);
-				} else {
-					this.error('Shard exited with code:', code?.toString() ?? 'none');
-				}
-
-				this.log('Trying to restart shard...');
-
-				await this.update(true);
-				await Util.wait(10_000);
-				const restartConfig = this.lastStartConfig ?? config;
-				const restartedProcess = await this.startShard(restartConfig, id, currentRunId, resolvedAuthToken);
-				this.activeProcesses.set(id, restartedProcess);
-			} else {
+			if (!this.shouldRestart || currentRunId !== this.runId) {
 				this.log(`Shard ${id} stopped.`);
+				return;
+			}
+
+			if (code === 0) {
+				this.warn('Shard exited with code:', code);
+			} else {
+				this.error('Shard exited with code:', code?.toString() ?? 'none');
+			}
+
+			this.log('Trying to restart shard...');
+
+			const maxAttempts = 5;
+			for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+				try {
+					await this.update(true);
+					if (!this.shouldRestart || currentRunId !== this.runId) return;
+					await Util.wait(10_000 * attempt);
+					if (!this.shouldRestart || currentRunId !== this.runId) return;
+					const restartConfig = this.lastStartConfig ?? config;
+					const restartedProcess = await this.startShard(restartConfig, id, currentRunId, resolvedAuthToken);
+					this.activeProcesses.set(id, restartedProcess);
+					return;
+				} catch (error) {
+					this.error(
+						`Failed to restart shard ${id} (attempt ${attempt}/${maxAttempts}):`,
+						error instanceof Error ? error.message : String(error)
+					);
+				}
 			}
 		});
 
@@ -721,12 +739,18 @@ export class FNLB extends EventEmitter {
 				this.warn(`Skipping selection sync for disconnected shard ${id}`);
 				continue;
 			}
-			ps.send(message);
+			try {
+				ps.send(message);
+			} catch (error) {
+				this.warn(
+					`Failed to sync selection to shard ${id}: ${error instanceof Error ? error.message : String(error)}`
+				);
+			}
 		}
 	}
 
 	private resolveAuthToken(config: StartConfig): string | undefined {
-		const token = config.token ?? config.apiToken;
+		const token = config.token?.trim() ? config.token : config.apiToken;
 		return token?.trim() || undefined;
 	}
 

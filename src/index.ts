@@ -1,6 +1,13 @@
 import { FNLB } from './classes/FNLB';
 
-export { ApiError, DEFAULT_API_BASE_URL, RestClient } from './api/RestClient';
+export {
+	ApiError,
+	DEFAULT_API_BASE_URL,
+	type Query,
+	RestClient,
+	type RestFetch,
+	type RestOptions
+} from './api/RestClient';
 export type * from './api/types';
 export type { BroadcastResult } from './classes/Shard';
 export { Shard } from './classes/Shard';
