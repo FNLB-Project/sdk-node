@@ -38,7 +38,7 @@ export class ApiError extends Error {
 	}
 }
 
-type Query = Record<string, string | number | boolean | undefined>;
+export type Query = Record<string, string | number | boolean | undefined>;
 
 /**
  * HTTP client for `https://api.fnlb.net/v1`.

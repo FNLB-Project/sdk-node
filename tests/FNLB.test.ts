@@ -11,14 +11,37 @@ import { LogLevel } from '../src/types/StartConfig';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe('FNLB', () => {
+const apiToken = process.env['TEST_API_TOKEN'];
+const describeWithToken = apiToken ? describe : describe.skip;
+
+describe('FNLB validation (no token needed)', () => {
+	const make = () => new FNLB({ disableLogs: true });
+
+	it('should reject a non-positive or non-integer numberOfShards', async () => {
+		for (const numberOfShards of [0, -1, 1.5, Number.NaN]) {
+			await expect(make().start({ token: 'x'.repeat(20), numberOfShards } as StartConfig)).rejects.toThrow(
+				'numberOfShards must be a positive integer.'
+			);
+		}
+	});
+
+	it('should fall back to apiToken when token is blank', () => {
+		const resolve = (config: Partial<StartConfig>) =>
+			(make() as unknown as { resolveAuthToken(c: StartConfig): string | undefined }).resolveAuthToken(
+				config as StartConfig
+			);
+
+		expect(resolve({ token: '   ', apiToken: 'api-token' })).toBe('api-token');
+		expect(resolve({ token: 'main-token', apiToken: 'api-token' })).toBe('main-token');
+		expect(resolve({ token: '   ' })).toBeUndefined();
+	});
+});
+
+describeWithToken('FNLB', () => {
 	let fnlb: FNLB;
 	const testDir = pathResolve(process.cwd(), '.fnlb');
 	const packageName = `${process.versions['bun'] ? 'zenith-bun' : 'zenith'}`;
 	const packagePath = pathResolve(testDir, `${packageName}.mjs`);
-	const apiToken = process.env['TEST_API_TOKEN']!;
-
-	if (!apiToken) throw new Error('API Token should be defined');
 
 	afterEach(async () => {
 		if (fnlb) {
@@ -95,7 +118,7 @@ describe('FNLB', () => {
 		it('should throw an error if auth token is missing', async () => {
 			fnlb = new FNLB({ disableLogs: true });
 			const config = {} as StartConfig;
-			expect(fnlb.start(config)).rejects.toThrow('[FNLB ShardingManager] Please provide an auth token.');
+			await expect(fnlb.start(config)).rejects.toThrow('[FNLB ShardingManager] Please provide an auth token.');
 		});
 
 		it('should throw an error if auth token is too short', async () => {
@@ -104,7 +127,9 @@ describe('FNLB', () => {
 
 			await fnlb.update();
 
-			expect(fnlb.start(config)).rejects.toThrow('[FNLB ShardingManager] Please provide a valid auth token.');
+			await expect(fnlb.start(config)).rejects.toThrow(
+				'[FNLB ShardingManager] Please provide a valid auth token.'
+			);
 		}, 20000);
 
 		it('should accept token alias instead of apiToken', async () => {

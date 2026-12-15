@@ -51,7 +51,8 @@ export const FORTNITE_ACTIONS = [
 	'voice.leave',
 	'voice.status',
 	'voice.play',
-	'voice.listen'
+	'voice.listen',
+	'voice.dashboard'
 ] as const;
 
 export type FortniteAction = (typeof FORTNITE_ACTIONS)[number];
