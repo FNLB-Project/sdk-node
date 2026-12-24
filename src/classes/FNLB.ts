@@ -1,4 +1,4 @@
-import { type ChildProcess, fork } from 'node:child_process';
+import { type ChildProcess, type ForkOptions, fork, type SpawnOptions, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { resolve as pathResolve } from 'node:path';
 import type { ICategoryConfig } from '@fnlb-project/shared/types';
@@ -11,13 +11,15 @@ import { BotManager } from '../managers/BotManager';
 import { Collection } from '../structures/Collection';
 import { Message } from '../structures/Message';
 import type { FnlbClientEvents } from '../types/ClientEvents';
-import type { FNLBConfig } from '../types/FNLBConfig';
+import type { FNLBConfig, Runtime } from '../types/FNLBConfig';
 import { LogsMessageFormat } from '../types/LogsMessage';
 import type { CategoryConfigOverrides, StartConfig } from '../types/StartConfig';
+import { prepareRustProgram, RUST_DOWNLOAD, rustPackageName } from './RustProgram';
 import { type BroadcastResult, Shard } from './Shard';
 import { Util } from './Util';
 
 const RELEASE_CHANNELS = ['stable', 'beta', 'dev'] as const;
+const RUNTIMES: readonly Runtime[] = ['javascript', 'rust'];
 const RELEASE_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
 type SelectionState = {
@@ -101,9 +103,11 @@ export class FNLB extends EventEmitter {
 	/** Bots currently running in those shards. Empty until a bot emits {@link Events.Ready}. */
 	public readonly bots: BotManager;
 	private restClient?: RestClient;
-	private readonly packageName = `${process.versions['bun'] ? 'zenith-bun' : 'zenith'}`;
 	private readonly fnlbDir: string;
 	private updater!: AutoUpdater;
+	private runtime: Runtime = 'javascript';
+	/** What `startShard` starts: a module for `fork`, or the program of the Rust runtime. */
+	private shardFile = '';
 	private lastChannel?: string;
 	private lastOverrideVersion?: string;
 	private selection: SelectionState = {};
@@ -121,10 +125,14 @@ export class FNLB extends EventEmitter {
 		this.config = config;
 		this.bots = new BotManager(this);
 		this.fnlbDir = config?.fnlbPath ? pathResolve(config?.fnlbPath, '.fnlb') : pathResolve(process.cwd(), '.fnlb');
-		this.setupUpdater(config?.channel ?? 'stable', config?.overrideVersion);
+		this.setupUpdater(config?.channel ?? 'stable', config?.overrideVersion, config?.runtime);
 	}
 
-	private setupUpdater(channel: string, overrideVersion?: string) {
+	private setupUpdater(channel: string, overrideVersion?: string, runtime: Runtime = 'javascript') {
+		if (!RUNTIMES.includes(runtime)) {
+			throw new Error(`Invalid runtime "${runtime}". Expected one of: ${RUNTIMES.join(', ')}.`);
+		}
+
 		if (!RELEASE_CHANNELS.includes(channel as (typeof RELEASE_CHANNELS)[number])) {
 			throw new Error(`Invalid release channel "${channel}". Expected one of: ${RELEASE_CHANNELS.join(', ')}.`);
 		}
@@ -140,11 +148,15 @@ export class FNLB extends EventEmitter {
 			? `&version=${encodeURIComponent(normalizedOverrideVersion)}`
 			: '';
 
+		const defaultPackage = process.versions['bun'] ? 'zenith-bun' : 'zenith';
+		const packageName = runtime === 'rust' ? rustPackageName() : defaultPackage;
+		const targetFileName = runtime === 'rust' ? RUST_DOWNLOAD : `${packageName}.mjs`;
+
 		this.updater = new AutoUpdater({
 			storageDir: this.fnlbDir,
-			targetFileName: `${this.packageName}.mjs`,
+			targetFileName,
 			displayName: 'FNLB',
-			releaseUrl: `https://dist.fnlb.net/packages/${this.packageName}/release?channel=${encodeURIComponent(channel)}${versionQuery}`,
+			releaseUrl: `https://dist.fnlb.net/packages/${packageName}/release?channel=${encodeURIComponent(channel)}${versionQuery}`,
 			currentVersion: normalizedOverrideVersion,
 			releasePublicKeys: FNLB_RELEASE_PUBLIC_KEYS,
 			trustedDownloadOrigin: FNLB_TRUSTED_DOWNLOAD_ORIGIN,
@@ -158,6 +170,8 @@ export class FNLB extends EventEmitter {
 		});
 		this.lastChannel = channel;
 		this.lastOverrideVersion = normalizedOverrideVersion;
+		this.runtime = runtime;
+		this.shardFile = pathResolve(this.fnlbDir, targetFileName);
 	}
 
 	public override on<U extends keyof FnlbClientEvents>(event: U, listener: FnlbClientEvents[U]): this {
@@ -224,8 +238,9 @@ export class FNLB extends EventEmitter {
 
 		const channel = config.channel ?? this.config?.channel ?? 'stable';
 		const overrideVersion = config.overrideVersion ?? this.config?.overrideVersion;
-		if (channel !== this.lastChannel || overrideVersion !== this.lastOverrideVersion) {
-			this.setupUpdater(channel, overrideVersion);
+		const runtime = config.runtime ?? this.config?.runtime ?? 'javascript';
+		if (channel !== this.lastChannel || overrideVersion !== this.lastOverrideVersion || runtime !== this.runtime) {
+			this.setupUpdater(channel, overrideVersion, runtime);
 			await this.update(true);
 		} else {
 			await this.update();
@@ -608,7 +623,7 @@ export class FNLB extends EventEmitter {
 
 		this.log('Starting shard with ID:', id);
 
-		const ps = fork(pathResolve(this.fnlbDir, `${this.packageName}.mjs`), [], {
+		const options: SpawnOptions = {
 			env: {
 				...process.env,
 				FORCE_COLOR: '1',
@@ -635,7 +650,11 @@ export class FNLB extends EventEmitter {
 				SDK_BRIDGE: '1'
 			},
 			stdio: ['inherit', 'pipe', 'pipe', 'ipc']
-		});
+		};
+		const ps =
+			this.runtime === 'rust'
+				? spawn(this.shardFile, [], { ...options, windowsHide: true })
+				: fork(this.shardFile, [], options as ForkOptions);
 
 		if (!this.config?.disableSubProcessLogs)
 			ps.stdout?.on('data', (data) => {
@@ -708,6 +727,7 @@ export class FNLB extends EventEmitter {
 	 */
 	public async update(force?: true) {
 		await this.updater.ensureUpToDate(force);
+		if (this.runtime === 'rust') this.shardFile = await prepareRustProgram(this.fnlbDir);
 	}
 
 	private assertRunning() {

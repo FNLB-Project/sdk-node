@@ -1,5 +1,8 @@
 import type { LogsMessage } from './LogsMessage';
 
+/** Which build of the shard runtime to download. `rust` does the same with far less memory and has releases of its own. */
+export type Runtime = 'javascript' | 'rust';
+
 /**
  * Options for `new FNLB()`. These describe the cluster, not which bots to run. Bot selection is {@link StartConfig}.
  */
@@ -34,6 +37,8 @@ export interface FNLBConfig {
 	/** How long to wait for a shard to announce the local SDK bridge before local calls throw. Defaults to 15 seconds. */
 	sdkHelloTimeoutMs?: number;
 
+	/** Default shard runtime when `start()` does not pass one. Defaults to `javascript`. */
+	runtime?: Runtime;
 	/** Default release channel when `start()` does not pass one. */
 	channel?: 'stable' | 'beta' | 'dev';
 	/** Default pinned shard version when `start()` does not pass one. */

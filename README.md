@@ -346,6 +346,7 @@ await fnlb.api.presets.list();
 | --- | --- |
 | `clusterName` | Label for this cluster in logs / gateway |
 | `fnlbPath` | Directory for the `.fnlb` download cache (default: current working directory) |
+| `runtime` | Default shard runtime: `javascript` \| `rust`. `rust` uses far less memory and has its own releases, for now only on the `dev` channel. It runs on Windows x64 and on Linux and macOS x64 and arm64 |
 | `channel` | Default release channel: `stable` \| `beta` \| `dev` |
 | `updateIntervalMs` | How often to check for package updates |
 | `maxDownloadRetries` / `maxBackoffMs` | Download retry behavior |
@@ -365,6 +366,7 @@ await fnlb.api.presets.list();
 | `numberOfShards` | Number of subprocesses (default `1`) |
 | `botsPerShard` | Max bots per shard (default `1`) |
 | `overrideCategoryConfig` | Scoped partial category config for this run. Keys are in the [category config reference](https://developers.fnlb.net/docs/sdk/category-config). |
+| `runtime` | Shard runtime for this run: `javascript` \| `rust` (with `channel: 'dev'`) |
 | `channel` | Release channel for this run |
 | `logLevel` | `'INFO'` or `'DEBUG'` (`LogLevel` enum exported) |
 | `hideUsernames` / `hideEmails` | Redact PII in shard logs |
