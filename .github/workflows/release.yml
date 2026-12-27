@@ -1,9 +1,6 @@
 name: 'CD -> Release'
 on:
     workflow_dispatch:
-    push:
-        branches:
-            - stable
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}

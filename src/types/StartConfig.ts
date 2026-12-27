@@ -1,4 +1,5 @@
 import type { ICategoryConfig } from '@fnlb-project/shared/types';
+import type { Runtime } from './FNLBConfig';
 
 /** How much the shard process prints. */
 export enum LogLevel {
@@ -49,6 +50,8 @@ export interface StartConfig {
 	hideEmails?: boolean;
 	/** Shard log verbosity. */
 	logLevel?: LogLevel;
+	/** Shard runtime to run: `javascript`, the default, or `rust`, which is only on the `dev` channel for now. */
+	runtime?: Runtime;
 	/** Release channel for the downloaded shard runtime. */
 	channel?: 'stable' | 'beta' | 'dev';
 	/** Pin a shard runtime version such as `2.0.217-xmms` instead of the channel's latest. */
