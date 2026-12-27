@@ -5,6 +5,7 @@ import { rm } from 'node:fs/promises';
 import { resolve as pathResolve } from 'node:path';
 
 import { FNLB } from '../src/classes/FNLB';
+import { Util } from '../src/classes/Util';
 import { type LogsMessage, LogsMessageFormat } from '../src/types/LogsMessage';
 import type { StartConfig } from '../src/types/StartConfig';
 import { LogLevel } from '../src/types/StartConfig';
@@ -75,6 +76,86 @@ describe('stop() while start() is still running (no token needed)', () => {
 		await Promise.all([first, second]);
 
 		expect(running.size).toBe(2);
+	});
+});
+
+describe('restarting a shard (no token needed)', () => {
+	const config = { token: 'x'.repeat(20) } as StartConfig;
+	const crashing = pathResolve(import.meta.dir, 'fixtures/crashingShard.mjs');
+	const running = pathResolve(import.meta.dir, 'fixtures/silentShard.mjs');
+	const realWait = Util.wait;
+	let fnlb: FNLB;
+	let waits: number[];
+
+	const setup = (shardFile: string, runtime: 'javascript' | 'rust', update: (attempt: number) => void) => {
+		let updates = 0;
+		waits = [];
+		Util.wait = async (time) => {
+			waits.push(time);
+			await sleep(5);
+		};
+		fnlb = new FNLB({ disableLogs: true, disableErrorLogs: true });
+		Object.assign(fnlb, {
+			setupUpdater() {},
+			shardFile,
+			runtime,
+			update: async () => update(updates++)
+		});
+	};
+	const until = async (done: () => boolean) => {
+		for (let i = 0; i < 500 && !done(); i++) await sleep(10);
+		expect(done()).toBe(true);
+	};
+
+	afterEach(async () => {
+		await fnlb.stop();
+		Util.wait = realWait;
+	});
+
+	it('should wait longer after each failed update and keep trying', async () => {
+		setup(crashing, 'javascript', (attempt) => {
+			// 0 is the one of start().
+			if (attempt > 0 && attempt < 9) throw new Error('offline');
+			if (attempt === 9) Object.assign(fnlb, { shardFile: running });
+		});
+		await fnlb.start(config);
+		await until(() => waits.length === 9 && fnlb['activeProcesses'].size === 1);
+
+		expect(waits).toEqual([10, 20, 30, 40, 50, 60, 60, 60, 60].map((seconds) => seconds * 1000));
+		expect(fnlb.shards.size).toBe(1);
+	});
+
+	it('should stop trying after stop()', async () => {
+		setup(crashing, 'javascript', (attempt) => {
+			if (attempt > 0) throw new Error('offline');
+		});
+		await fnlb.start(config);
+		await until(() => waits.length > 2);
+		await fnlb.stop();
+		const before = waits.length;
+		await sleep(100);
+
+		expect(waits.length).toBe(before);
+	});
+
+	it('should survive a shard program that is missing, and start it once it is back', async () => {
+		setup(pathResolve(import.meta.dir, 'fixtures/missing-program'), 'rust', (attempt) => {
+			if (attempt === 3) Object.assign(fnlb, { shardFile: running, runtime: 'javascript' });
+		});
+		await fnlb.start(config);
+		await until(() => waits.length === 3 && fnlb['activeProcesses'].size === 1);
+
+		expect(fnlb.shards.size).toBe(1);
+	});
+
+	it('should keep a running shard when its process reports an error', async () => {
+		setup(running, 'javascript', () => {});
+		await fnlb.start(config);
+		const [child] = fnlb['activeProcesses'].values();
+		child?.emit('error', new Error('IPC failed'));
+
+		expect(waits).toEqual([]);
+		expect(fnlb['activeProcesses'].size).toBe(1);
 	});
 });
 
