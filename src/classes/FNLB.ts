@@ -19,6 +19,8 @@ import { type BroadcastResult, Shard } from './Shard';
 import { Util } from './Util';
 
 const RELEASE_CHANNELS = ['stable', 'beta', 'dev'] as const;
+const RESTART_DELAY_MS = 10_000;
+const MAX_RESTART_DELAY_MS = 60_000;
 const RUNTIMES: readonly Runtime[] = ['javascript', 'rust'];
 const RELEASE_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
@@ -270,7 +272,6 @@ export class FNLB extends EventEmitter {
 				processInstance.kill();
 				return;
 			}
-			this.activeProcesses.set(id, processInstance);
 		}
 	}
 
@@ -687,44 +688,56 @@ export class FNLB extends EventEmitter {
 
 		const shard = this.attachShard(id, ps);
 
-		ps.on('close', async (code) => {
+		let ended = false;
+		const onEnd = (reason: string, isFailure: boolean) => {
+			if (ended) return;
+			ended = true;
 			shard.dispose('Shard stopped.');
 			this.shards.delete(id);
 			this.activeProcesses.delete(id);
-			if (!this.shouldRestart || currentRunId !== this.runId) {
+			if (!this.isCurrentRun(currentRunId)) {
 				this.log(`Shard ${id} stopped.`);
 				return;
 			}
 
-			if (code === 0) {
-				this.warn('Shard exited with code:', code);
-			} else {
-				this.error('Shard exited with code:', code?.toString() ?? 'none');
-			}
+			if (isFailure) this.error(reason);
+			else this.warn(reason);
+			void this.restartShard(config, id, currentRunId, resolvedAuthToken);
+		};
 
-			this.log('Trying to restart shard...');
-
-			const maxAttempts = 5;
-			for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-				try {
-					await this.update(true);
-					if (!this.shouldRestart || currentRunId !== this.runId) return;
-					await Util.wait(10_000 * attempt);
-					if (!this.shouldRestart || currentRunId !== this.runId) return;
-					const restartConfig = this.lastStartConfig ?? config;
-					const restartedProcess = await this.startShard(restartConfig, id, currentRunId, resolvedAuthToken);
-					this.activeProcesses.set(id, restartedProcess);
-					return;
-				} catch (error) {
-					this.error(
-						`Failed to restart shard ${id} (attempt ${attempt}/${maxAttempts}):`,
-						error instanceof Error ? error.message : String(error)
-					);
-				}
-			}
+		ps.on('close', (code) => onEnd(`Shard exited with code: ${code ?? 'none'}`, code !== 0));
+		ps.on('error', (error) => {
+			// Without a pid the process never started, and `close` may not follow.
+			if (ps.pid === undefined) onEnd(`Shard ${id} could not start: ${error.message}`, true);
+			else this.error(`Shard ${id} error:`, error.message);
 		});
 
 		return ps;
+	}
+
+	private isCurrentRun(runId: number): boolean {
+		return this.shouldRestart && runId === this.runId;
+	}
+
+	/** Tries until the shard starts again, or until `stop()` or a newer `start()`. */
+	private async restartShard(config: StartConfig, id: string, runId: number, authToken: string): Promise<void> {
+		this.log('Trying to restart shard...');
+
+		for (let attempt = 1; ; attempt++) {
+			await Util.wait(Math.min(attempt * RESTART_DELAY_MS, MAX_RESTART_DELAY_MS));
+			if (!this.isCurrentRun(runId)) return;
+			try {
+				await this.update(true);
+				if (!this.isCurrentRun(runId)) return;
+				await this.startShard(this.lastStartConfig ?? config, id, runId, authToken);
+				return;
+			} catch (error) {
+				this.error(
+					`Failed to restart shard ${id} (attempt ${attempt}):`,
+					error instanceof Error ? error.message : String(error)
+				);
+			}
+		}
 	}
 
 	/**
