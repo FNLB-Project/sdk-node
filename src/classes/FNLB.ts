@@ -246,6 +246,9 @@ export class FNLB extends EventEmitter {
 			await this.update();
 		}
 
+		// stop(), or a newer start(), was called while the runtime was downloading.
+		if (currentRunId !== this.runId) return;
+
 		this.selection = {
 			categories: config.categories?.length ? normalizeIds(config.categories) : undefined,
 			bots: config.bots?.length ? normalizeIds(config.bots) : undefined
@@ -263,6 +266,10 @@ export class FNLB extends EventEmitter {
 		for (let i = 0; i < numberOfShards; i++) {
 			const id = `${prefix}-${i.toString().padStart(2, '0')}`;
 			const processInstance = await this.startShard(this.lastStartConfig, id, currentRunId, authToken);
+			if (currentRunId !== this.runId) {
+				processInstance.kill();
+				return;
+			}
 			this.activeProcesses.set(id, processInstance);
 		}
 	}

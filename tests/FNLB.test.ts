@@ -37,6 +37,47 @@ describe('FNLB validation (no token needed)', () => {
 	});
 });
 
+describe('stop() while start() is still running (no token needed)', () => {
+	const setup = () => {
+		const fnlb = new FNLB({ disableLogs: true });
+		const downloads: (() => void)[] = [];
+		const running = new Set<string>();
+		Object.assign(fnlb, {
+			setupUpdater() {},
+			updater: { ensureUpToDate: () => new Promise<void>((resolve) => downloads.push(resolve)) },
+			startShard: async (_config: StartConfig, id: string) => {
+				running.add(id);
+				return { kill: () => running.delete(id) };
+			}
+		});
+		return { fnlb, downloads, running };
+	};
+	const config = { token: 'x'.repeat(20), numberOfShards: 2 } as StartConfig;
+
+	it('should not spawn shards after stop()', async () => {
+		const { fnlb, downloads, running } = setup();
+		const started = fnlb.start(config);
+		await sleep(1);
+		await fnlb.stop();
+		downloads[0]?.();
+		await started;
+
+		expect(running.size).toBe(0);
+	});
+
+	it('should only spawn the shards of the last start()', async () => {
+		const { fnlb, downloads, running } = setup();
+		const first = fnlb.start(config);
+		await sleep(1);
+		const second = fnlb.start(config);
+		await sleep(1);
+		for (const finish of downloads) finish();
+		await Promise.all([first, second]);
+
+		expect(running.size).toBe(2);
+	});
+});
+
 describeWithToken('FNLB', () => {
 	let fnlb: FNLB;
 	const testDir = pathResolve(process.cwd(), '.fnlb');
