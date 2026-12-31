@@ -14,7 +14,7 @@ import type { FnlbClientEvents } from '../types/ClientEvents';
 import type { FNLBConfig, Runtime } from '../types/FNLBConfig';
 import { LogsMessageFormat } from '../types/LogsMessage';
 import type { CategoryConfigOverrides, StartConfig } from '../types/StartConfig';
-import { prepareRustProgram, RUST_DOWNLOAD, rustPackageName } from './RustProgram';
+import { defaultRuntime, prepareRustProgram, RUST_DOWNLOAD, rustPackageName } from './RustProgram';
 import { type BroadcastResult, Shard } from './Shard';
 import { Util } from './Util';
 
@@ -130,7 +130,8 @@ export class FNLB extends EventEmitter {
 		this.setupUpdater(config?.channel ?? 'stable', config?.overrideVersion, config?.runtime);
 	}
 
-	private setupUpdater(channel: string, overrideVersion?: string, runtime: Runtime = 'javascript') {
+	private setupUpdater(channel: string, overrideVersion?: string, chosenRuntime?: Runtime) {
+		const runtime = chosenRuntime ?? defaultRuntime(channel, overrideVersion);
 		if (!RUNTIMES.includes(runtime)) {
 			throw new Error(`Invalid runtime "${runtime}". Expected one of: ${RUNTIMES.join(', ')}.`);
 		}
@@ -240,7 +241,7 @@ export class FNLB extends EventEmitter {
 
 		const channel = config.channel ?? this.config?.channel ?? 'stable';
 		const overrideVersion = config.overrideVersion ?? this.config?.overrideVersion;
-		const runtime = config.runtime ?? this.config?.runtime ?? 'javascript';
+		const runtime = config.runtime ?? this.config?.runtime ?? defaultRuntime(channel, overrideVersion);
 		if (channel !== this.lastChannel || overrideVersion !== this.lastOverrideVersion || runtime !== this.runtime) {
 			this.setupUpdater(channel, overrideVersion, runtime);
 			await this.update(true);

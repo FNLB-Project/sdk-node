@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FNLB } from '../src/classes/FNLB';
-import { prepareRustProgram, RUST_DOWNLOAD, rustPackageName } from '../src/classes/RustProgram';
+import { defaultRuntime, prepareRustProgram, RUST_DOWNLOAD, rustPackageName } from '../src/classes/RustProgram';
 
 let folder: string;
 beforeEach(async () => {
@@ -31,6 +31,23 @@ describe('Rust runtime', () => {
 		expect((await readdir(folder)).sort()).toEqual(
 			[second.slice(folder.length + 1), RUST_DOWNLOAD, 'zenith.mjs'].sort()
 		);
+	});
+
+	it('is the default on the dev channel only', () => {
+		expect(defaultRuntime('dev', undefined, 'win32', 'x64')).toBe('rust');
+		expect(defaultRuntime('dev', ' ', 'linux', 'arm64')).toBe('rust');
+		expect(defaultRuntime('stable', undefined, 'win32', 'x64')).toBe('javascript');
+		expect(defaultRuntime('beta', undefined, 'win32', 'x64')).toBe('javascript');
+		// Nothing to run there, and pinned versions are those of the JavaScript client.
+		expect(defaultRuntime('dev', undefined, 'win32', 'arm64')).toBe('javascript');
+		expect(defaultRuntime('dev', '2.0.279-xmms', 'win32', 'x64')).toBe('javascript');
+	});
+
+	it('lets the program choose', () => {
+		const urlOf = (config: object) => (new FNLB({ disableLogs: true, ...config })['updater'] as any).releaseUrl;
+		expect(urlOf({ channel: 'dev', runtime: 'javascript' })).toMatch(/packages\/zenith(-bun)?\/release/);
+		expect(urlOf({ channel: 'dev', runtime: 'rust' })).toContain('packages/zenith-rs-');
+		expect(urlOf({})).toMatch(/packages\/zenith(-bun)?\/release/);
 	});
 
 	it('refuses a runtime it does not know', () => {

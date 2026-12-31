@@ -50,7 +50,7 @@ export interface StartConfig {
 	hideEmails?: boolean;
 	/** Shard log verbosity. */
 	logLevel?: LogLevel;
-	/** Shard runtime to run: `javascript`, the default, or `rust`, which is only on the `dev` channel for now. */
+	/** Shard runtime to run: `javascript` or `rust`. Without it, the `dev` channel runs `rust` and the others `javascript`. `rust` is only on `dev` for now. */
 	runtime?: Runtime;
 	/** Release channel for the downloaded shard runtime. */
 	channel?: 'stable' | 'beta' | 'dev';
