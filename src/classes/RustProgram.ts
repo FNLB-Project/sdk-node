@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { resolve as pathResolve } from 'node:path';
 
+import type { Runtime } from '../types/FNLBConfig';
+
 const PREFIX = 'zenith-rs-';
 const SYSTEMS: Partial<Record<NodeJS.Platform, string>> = { win32: 'win', linux: 'linux', darwin: 'mac' };
 const SUPPORTED = ['win-x64', 'linux-x64', 'linux-arm64', 'mac-x64', 'mac-arm64'];
@@ -14,10 +16,21 @@ export function rustPackageName(platform: NodeJS.Platform = process.platform, ar
 	const target = `${SYSTEMS[platform]}-${arch}`;
 	if (!SUPPORTED.includes(target)) {
 		throw new Error(
-			`The Rust runtime is not available for ${platform} ${arch}. Leave out \`runtime\` to use the default one.`
+			`The Rust runtime is not available for ${platform} ${arch}. Set \`runtime\` to \`javascript\` or leave it out.`
 		);
 	}
 	return PREFIX + target;
+}
+
+/** What runs when nobody chose a runtime. A pinned version stays with `javascript`, which had those versions first. */
+export function defaultRuntime(
+	channel: string,
+	overrideVersion?: string,
+	platform: NodeJS.Platform = process.platform,
+	arch: string = process.arch
+): Runtime {
+	const available = SUPPORTED.includes(`${SYSTEMS[platform]}-${arch}`);
+	return channel === 'dev' && !overrideVersion?.trim() && available ? 'rust' : 'javascript';
 }
 
 /** Puts the downloaded client next to the download as a program named after its contents, and returns its path. */
